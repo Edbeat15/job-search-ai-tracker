@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: job-tracker
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: job-tracker-workspace
+  namespace: job-tracker
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
