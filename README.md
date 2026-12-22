@@ -1,6 +1,6 @@
 ## 🆕 Version 2 (Kubernetes Batch Architecture)
 
-Version 2 is available in [`k8s-job-search-ai-tracker/`](../k8s-job-search-ai-tracker/README.md), with upgrade instructions in [docs/k8s-migration.md](k8s-migration.md).
+Version 2 is available in [`k8s-job-search-ai-tracker/`](../k8s-job-search-ai-tracker/README.md), with upgrade instructions in [docs/k8s-migration.md](..docs/k8s-migration.md).
 
 ### Why v2 exists
 
