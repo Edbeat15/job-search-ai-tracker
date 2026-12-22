@@ -1,3 +1,18 @@
+## 🆕 Version 2 (Kubernetes Batch Architecture)
+
+Version 2 is available in [`k8s-job-search-ai-tracker/`](../k8s-job-search-ai-tracker/README.md), with upgrade instructions in [docs/k8s-migration.md](k8s-migration.md).
+
+### Why v2 exists
+
+- Moves daily batch execution to a Kubernetes `CronJob` (`concurrencyPolicy: Forbid`, `startingDeadlineSeconds`, `timeZone: America/Mexico_City`).
+- Uses an `initContainer` with `rclone` reading a `Secret` into a writable `/tmp` config path.
+- Adds host-side catch-up (`Persistent=true`) based on `last_success_epoch` and Prometheus/Grafana late-run alerting (`> 25h`).
+
+### Why Ollama and Grafana stay outside the cluster
+
+- **Ollama (`ollama-aislado`):** Controlled on demand from the host so Pods never need `/var/run/docker.sock` and model/GPU state stays independent of cluster lifecycles.
+- **Grafana:** Kept as an external observability service so dashboards, datasources, and alerts survive cluster resets or recreations.
+
 # Job Search AI Tracker
 
 A local-first job application tracking system that collects recruitment emails, classifies them using a locally hosted Large Language Model (LLM), and generates an interactive HTML dashboard to help manage the job search process.
