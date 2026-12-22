@@ -1,0 +1,37 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: job-tracker-stale-run
+    folder: Job Tracker Alerts
+    interval: 1m
+    rules:
+      - uid: job-tracker-delayed-25h
+        title: Job Tracker delayed (>25h)
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: prom-homelab
+            model:
+              expr: (time() - job_tracker_last_success_timestamp_seconds) > 90000
+              refId: A
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 15m
+        labels:
+          severity: warning
+          service: job-tracker
+        annotations:
+          summary: "Job Search AI Tracker no ha completado en >25 horas"
+          description: "Revisar CronJob/Jobs en namespace job-tracker, conectividad con ollama-external y rclone."

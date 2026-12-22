@@ -1,0 +1,63 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "job-tracker-k8s-v2",
+    "title": "Job Search AI Tracker (K8s v2)",
+    "tags": ["job-tracker", "kubernetes", "prometheus"],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 1,
+    "refresh": "5m",
+    "panels": [
+      {
+        "type": "stat",
+        "title": "Last Run Status (1=OK, 0=ERR)",
+        "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "prom-homelab" },
+        "targets": [{ "expr": "job_tracker_last_status", "refId": "A" }]
+      },
+      {
+        "type": "stat",
+        "title": "Last Duration (s)",
+        "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "prom-homelab" },
+        "targets": [{ "expr": "job_tracker_last_duration_seconds", "refId": "A" }]
+      },
+      {
+        "type": "stat",
+        "title": "Hours Since Last Success",
+        "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+        "datasource": { "type": "prometheus", "uid": "prom-homelab" },
+        "fieldConfig": {
+          "defaults": {
+            "unit": "h",
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                { "color": "green", "value": null },
+                { "color": "yellow", "value": 24 },
+                { "color": "red", "value": 25 }
+              ]
+            }
+          }
+        },
+        "targets": [{ "expr": "(time() - job_tracker_last_success_timestamp_seconds) / 3600", "refId": "A" }]
+      },
+      {
+        "type": "timeseries",
+        "title": "Age Since Last Success (hours)",
+        "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+        "datasource": { "type": "prometheus", "uid": "prom-homelab" },
+        "targets": [{ "expr": "(time() - job_tracker_last_success_timestamp_seconds) / 3600", "legendFormat": "age_hours", "refId": "A" }]
+      },
+      {
+        "type": "timeseries",
+        "title": "Batch Duration History (s)",
+        "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+        "datasource": { "type": "prometheus", "uid": "prom-homelab" },
+        "targets": [{ "expr": "job_tracker_last_duration_seconds", "legendFormat": "duration_s", "refId": "A" }]
+      }
+    ]
+  },
+  "overwrite": true
+}

@@ -1,0 +1,73 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: job-search-tracker
+  namespace: job-tracker
+spec:
+  schedule: "0 9 * * *"
+  timeZone: "America/Mexico_City"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 14400
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 7200
+      template:
+        spec:
+          restartPolicy: Never
+          initContainers:
+            - name: rclone-sync
+              image: rclone/rclone:latest
+              command: ["sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  mkdir -p /workspace/data /workspace/reportes /tmp/rclone
+                  cp /secret/rclone.conf /tmp/rclone/rclone.conf
+                  rclone copyto "${RCLONE_REMOTE}:${RCLONE_FILE_PATH}" /workspace/data/job_emails.xlsx \
+                    --config /tmp/rclone/rclone.conf \
+                    --drive-export-formats xlsx
+              env:
+                - name: RCLONE_REMOTE
+                  value: "your_rclone_remote"
+                - name: RCLONE_FILE_PATH
+                  value: "Job2026/Job_Emails_2026.xlsx"
+              volumeMounts:
+                - name: workspace-vol
+                  mountPath: /workspace
+                - name: rclone-secret
+                  mountPath: /secret
+                  readOnly: true
+          containers:
+            - name: tracker-batch
+              image: job-search-ai-tracker:k8s-job-search-ai-tracker
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: BASE_DIR
+                  value: "/workspace"
+                - name: OLLAMA_URL
+                  value: "http://ollama-external.job-tracker.svc.cluster.local:11434/api/chat"
+                - name: OLLAMA_MODEL
+                  value: "granite-job"
+              resources:
+                requests:
+                  cpu: "500m"
+                  memory: "1Gi"
+                limits:
+                  cpu: "2000m"
+                  memory: "4Gi"
+              volumeMounts:
+                - name: workspace-vol
+                  mountPath: /workspace
+          volumes:
+            - name: workspace-vol
+              persistentVolumeClaim:
+                claimName: job-tracker-workspace
+            - name: rclone-secret
+              secret:
+                secretName: rclone-config
+                items:
+                  - key: rclone.conf
+                    path: rclone.conf
