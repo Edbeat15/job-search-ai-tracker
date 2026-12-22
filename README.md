@@ -8,10 +8,14 @@ Version 2 is available in [`k8s-job-search-ai-tracker/`](../k8s-job-search-ai-tr
 - Uses an `initContainer` with `rclone` reading a `Secret` into a writable `/tmp` config path.
 - Adds host-side catch-up (`Persistent=true`) based on `last_success_epoch` and Prometheus/Grafana late-run alerting (`> 25h`).
 
-### Why Ollama and Grafana stay outside the cluster
+### Why Ollama, Prometheus, and Grafana stay outside the cluster
 
 - **Ollama (`ollama-aislado`):** Controlled on demand from the host so Pods never need `/var/run/docker.sock` and model/GPU state stays independent of cluster lifecycles.
-- **Grafana:** Kept as an external observability service so dashboards, datasources, and alerts survive cluster resets or recreations.
+- **Grafana & Prometheus:** Kept as an external observability service so dashboards, datasources, and alerts survive cluster resets or recreations.
+
+### Additional Docs
+
+> - **Docs:** · [Observability README](k8s-job-search-ai-tracker/observability/README.md)
 
 # Job Search AI Tracker
 
