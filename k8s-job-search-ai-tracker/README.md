@@ -2,7 +2,7 @@
 
 A Kubernetes-based batch architecture for **Job Search AI Tracker**, keeping incremental Gmail/Sheets ingestion and LLM-assisted classification while decoupling scheduled execution, state persistence, catch-up recovery, and observability into cloud-native primitives.
 
-> **v1 compatibility:** The original `systemd` user-timer + Docker workflow remains documented in the root [README.md](../README.md) and [docs/systemd-timer.md](../docs/systemd-timer.md). For v1 → v2 upgrade details, see [docs/k8s-migration.md](../docs/k8s-migration.md).
+> **v1 compatibility:** The original `systemd` user-timer + Docker workflow remains documented in the root [README.md](../README.md) and [docs/systemd-timer.md](../docs/systemd-timer.md) (`Persistent=false`, `flock` on `data/.job_tracker.lock`). For v1 → v2 upgrade details, see [docs/k8s-migration.md](../docs/k8s-migration.md).
 
 ## 🎯 Why Migrate from v1 to v2
 
@@ -16,8 +16,8 @@ A Kubernetes-based batch architecture for **Job Search AI Tracker**, keeping inc
 
 | Component | Placement | Rationale | Trade-off |
 |---|---|---|---|
-| **Ollama (`ollama-aislado`)** | External to cluster (host-controlled) | Avoids mounting `/var/run/docker.sock` inside Pods, preserves GPU/model cache across cluster recreations, and lets host automation start/stop inference on demand. | Requires a Kubernetes `Service` + `Endpoints` (or external DNS/IP) pointing to the host API. |
-| **Grafana & Prometheus / Exporters** | External to cluster | Keeps monitoring independent of ephemeral `kind`/test cluster lifecycles and centralizes host + batch alerts in one place. | Requires scrape reachability from the external Prometheus instance to the textfile/exporter endpoint. |
+| **Ollama (`ollama-aislado`)** | External to cluster (host-controlled) | Avoids mounting `/var/run/docker.sock` inside Pods, preserves GPU/model cache across cluster recreations, and lets host automation start/stop inference on demand (`ensure-up`, `stop-if-started`, `status`). | Requires a Kubernetes `Service` + `Endpoints` (or external DNS/IP) pointing to the host API. |
+| **Grafana & Prometheus / Exporters** | External to cluster | Keeps monitoring independent of ephemeral `kind`/test cluster lifecycles and centralizes host + batch alerts in one place. | Requires scrape reachability from the external Prometheus instance to the textfile/exporter endpoint. | External to cluster | Kept outside `kind` and out of automatic batch startup to avoid memory/GPU contention on the local host. | Managed independently on the host. |
 
 ## 🏗️ Architecture
 
@@ -37,8 +37,10 @@ flowchart TD
 
 ### Runtime Contract (`script/procesar_job_emails.py`)
 
-- Uses `BASE_DIR` (deriving `data/` and `reportes/`), `OLLAMA_URL` (default `http://localhost:11434/api/chat`), and `OLLAMA_MODEL` (default `granite-job`).
-- Batch runs in Kubernetes use `--no-open` and **never** `--serve`.
+- Uses `BASE_DIR` (deriving `data/` and `reportes/`), `OLLAMA_URL` (default `http://localhost:11434/api/chat`), and `OLLAMA_MODEL` (default `granite-job`), with `OLLAMA_TIMEOUT = 600`.
+- Batch runs in Kubernetes use `--no-open` (set in `docker/Dockerfile ENTRYPOINT`) and **never** `--serve`.
+- Supported CLI flags: `--no-open`, `--serve`, `--port`, and `--reclassify-existing`. It does **not** accept `--input` or `--output-dir`.
+- Expects the `Emails` worksheet tab with columns `Message_ID`, `Thread_ID`, `Date`, `From`, `To`, `Subject`, `Body`, `Snippet`, `Gmail_Link`, and `Retrieved_At`.
 - Interactive edits to `user_actions.json` and `manual_overrides.json` still use `--serve` on `127.0.0.1:8765` against a local/synced workspace before the next batch.
 
 
@@ -57,18 +59,14 @@ k8s-job-search-ai-tracker/
 │   └── run_k8s_batch_with_catchup.sh
 └── observability/
     ├── README.md
-    ├── dashboards/
-    │   └── job-tracker-k8s-v2.json
-    └── provisioning/
-        └── alerting/
-            └── job-tracker-alert.yaml
+    └── dashboards/
+        └── job-tracker-k8s-v2.json
 ```
 
 
 ## ⚙️ Quick Start (Sanitized Manifests + Local Overrides)
 
-Keep machine-specific values (rclone remote name, host LAN IP, backup paths, and `rclone.conf`)
-**out of Git**—for example in an untracked local overrides directory—and apply them on top of the sanitized manifests:
+Keep machine-specific values (rclone remote name, host LAN IP, `ollama_host_ip.txt`, batch.env, backup paths, and `rclone.conf`) **out of Git**—for example in an untracked local overrides directory—and apply them on top of the sanitized manifests:
 
 ```bash
 # 1. Build and load image (example for kind)
