@@ -8,7 +8,6 @@ spec:
     - name: http
       port: 11434
       targetPort: 11434
-      protocol: TCP
 ---
 apiVersion: v1
 kind: Endpoints
@@ -17,7 +16,7 @@ metadata:
   namespace: job-tracker
 subsets:
   - addresses:
-      - ip: 192.0.2.10 # <-- AJUSTAR A LA IP REAL DE KURAMA-LX
+      - ip: 192.0.2.10 # Reemplazar en local-overrides por la IP LAN/bridge de Kurama-LX
     ports:
       - name: http
         port: 11434

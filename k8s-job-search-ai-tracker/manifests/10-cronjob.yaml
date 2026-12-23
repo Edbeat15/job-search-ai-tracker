@@ -51,6 +51,7 @@ spec:
                   value: "http://ollama-external.job-tracker.svc.cluster.local:11434/api/chat"
                 - name: OLLAMA_MODEL
                   value: "granite-job"
+              args: ["--no-open"]
               resources:
                 requests:
                   cpu: "500m"

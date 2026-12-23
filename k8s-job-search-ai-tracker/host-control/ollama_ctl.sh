@@ -1,43 +1,41 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-CONTAINER_NAME="${OLLAMA_CONTAINER_NAME:-ollama-aislado}"
+CONTAINER="${OLLAMA_CONTAINER:-ollama-aislado}"
 HEALTH_URL="${OLLAMA_HEALTH_URL:-http://127.0.0.1:11434/api/tags}"
-TIMEOUT_SECONDS="${OLLAMA_TIMEOUT_SECONDS:-120}"
-ACTION="${1:-}"
+TIMEOUT="${OLLAMA_START_TIMEOUT:-120}"
+STATE_FILE="${OLLAMA_STATE_FILE:-/run/user/${UID}/ollama-aislado.started_by_tracker}"
 
-case "${ACTION}" in
-  start)
-    if ! docker inspect "${CONTAINER_NAME}" >/dev/null 2>&1; then
-      echo "ERROR: Contenedor ${CONTAINER_NAME} no existe." >&2
-      exit 1
+cmd="${1:-status}"
+
+case "${cmd}" in
+  ensure-up)
+    docker inspect "${CONTAINER}" >/dev/null 2>&1
+    if [[ "$(docker inspect -f '{{.State.Running}}' "${CONTAINER}")" != "true" ]]; then
+      docker start "${CONTAINER}" >/dev/null
+      mkdir -p "$(dirname "${STATE_FILE}")"
+      : > "${STATE_FILE}"
     fi
-    running="$(docker inspect -f '{{.State.Running}}' "${CONTAINER_NAME}")"
-    if [[ "${running}" != "true" ]]; then
-      echo "Iniciando ${CONTAINER_NAME}..."
-      docker start "${CONTAINER_NAME}" >/dev/null
-    fi
-    for _ in $(seq 1 "${TIMEOUT_SECONDS}"); do
+    for _ in $(seq 1 "${TIMEOUT}"); do
       if curl -fsS --max-time 2 "${HEALTH_URL}" >/dev/null 2>&1; then
-        echo "Ollama listo en ${HEALTH_URL}"
         exit 0
       fi
       sleep 1
     done
-    echo "ERROR: Timeout esperando Ollama en ${HEALTH_URL}" >&2
+    echo "ERROR: ${CONTAINER} no respondió en ${HEALTH_URL}" >&2
     exit 1
     ;;
-  stop)
-    if docker ps --format '{{.Names}}' | grep -qx "${CONTAINER_NAME}"; then
-      echo "Deteniendo ${CONTAINER_NAME}..."
-      docker stop "${CONTAINER_NAME}" >/dev/null
+  stop-if-started)
+    if [[ -f "${STATE_FILE}" ]]; then
+      docker stop "${CONTAINER}" >/dev/null 2>&1 || true
+      rm -f "${STATE_FILE}"
     fi
     ;;
   status)
-    docker inspect -f '{{.Name}} running={{.State.Running}}' "${CONTAINER_NAME}"
+    docker ps -a --filter "name=${CONTAINER}" --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
     ;;
   *)
-    echo "Uso: $0 {start|stop|status}" >&2
+    echo "Uso: $0 {ensure-up|stop-if-started|status}" >&2
     exit 2
     ;;
 esac
